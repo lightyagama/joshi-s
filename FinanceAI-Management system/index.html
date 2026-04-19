@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FinanceAI — Smart Money Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0f0f11;
+      --surface: #18181b;
+      --surface2: #222227;
+      --border: #2e2e35;
+      --text: #f0eff4;
+      --muted: #8b8a95;
+      --green: #22c55e;
+      --green-dim: #15803d22;
+      --red: #f43f5e;
+      --red-dim: #f43f5e22;
+      --blue: #6366f1;
+      --blue-dim: #6366f122;
+      --amber: #f59e0b;
+      --accent: #a78bfa;
+      --radius: 14px;
+      --radius-sm: 8px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .layout { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 220px; background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 1rem; display: flex;
+      flex-direction: column; gap: 6px;
+      position: fixed; height: 100vh; top: 0; left: 0;
+    }
+    .logo { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--accent); padding: 0 8px 1.2rem; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+    .logo span { color: var(--text); }
+    .nav-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      background: none; border: none; color: var(--muted);
+      cursor: pointer; font-size: 14px; font-family: 'DM Sans', sans-serif;
+      font-weight: 400; transition: all 0.15s; text-align: left; width: 100%;
+    }
+    .nav-btn:hover { background: var(--surface2); color: var(--text); }
+    .nav-btn.active { background: var(--blue-dim); color: var(--accent); font-weight: 500; }
+    .nav-btn .icon { font-size: 16px; width: 20px; }
+    .sidebar-footer { margin-top: auto; font-size: 11px; color: var(--muted); padding: 8px; }
+
+    .main { margin-left: 220px; padding: 2rem; flex: 1; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .page-title { font-family: 'DM Serif Display', serif; font-size: 26px; margin-bottom: 1.5rem; }
+
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 14px; margin-bottom: 1.8rem; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.2rem 1.4rem; }
+    .stat-card .label { font-size: 12px; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.04em; text-transform: uppercase; }
+    .stat-card .value { font-size: 24px; font-weight: 600; }
+    .stat-card .value.green { color: var(--green); }
+    .stat-card .value.red { color: var(--red); }
+    .stat-card .value.blue { color: var(--accent); }
+    .stat-card .value.amber { color: var(--amber); }
+
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.4rem; margin-bottom: 1.4rem; }
+    .panel-title { font-size: 15px; font-weight: 500; margin-bottom: 1rem; }
+
+    .txn-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .txn-item:last-child { border-bottom: none; }
+    .txn-dot { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+    .txn-dot.inc { background: var(--green-dim); color: var(--green); }
+    .txn-dot.exp { background: var(--red-dim); color: var(--red); }
+    .txn-info { flex: 1; }
+    .txn-name { font-size: 14px; font-weight: 500; }
+    .txn-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .txn-right { text-align: right; }
+    .txn-amt { font-size: 14px; font-weight: 600; }
+    .txn-amt.inc { color: var(--green); }
+    .txn-amt.exp { color: var(--red); }
+    .txn-date-label { font-size: 11px; color: var(--muted); }
+    .del-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 4px 8px; border-radius: 6px; transition: all 0.15s; }
+    .del-btn:hover { color: var(--red); background: var(--red-dim); }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+    .form-group input, .form-group select {
+      background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: var(--radius-sm); font-size: 14px;
+      font-family: 'DM Sans', sans-serif; outline: none; transition: border 0.15s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+    .form-group select option { background: var(--surface2); }
+
+    .btn-primary {
+      background: var(--accent); color: #fff; border: none;
+      padding: 11px 20px; border-radius: var(--radius-sm);
+      font-size: 14px; font-weight: 500; font-family: 'DM Sans', sans-serif;
+      cursor: pointer; transition: opacity 0.15s; width: 100%; margin-top: 4px;
+    }
+    .btn-primary:hover { opacity: 0.85; }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .budget-row { margin-bottom: 18px; }
+    .budget-header { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 7px; }
+    .budget-header .cat-name { font-weight: 500; }
+    .budget-header .amounts { color: var(--muted); }
+    .bar-track { background: var(--surface2); border-radius: 99px; height: 8px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+    .bar-fill.ok { background: var(--green); }
+    .bar-fill.warn { background: var(--amber); }
+    .bar-fill.over { background: var(--red); }
+    .budget-pct { font-size: 11px; color: var(--muted); margin-top: 4px; text-align: right; }
+
+    .chart-wrap { overflow-x: auto; padding-top: 4px; }
+    .bar-chart { display: flex; align-items: flex-end; gap: 16px; height: 140px; padding: 0 4px; }
+    .bar-group { flex: 1; display: flex; gap: 4px; align-items: flex-end; min-width: 50px; }
+    .bar-col { flex: 1; border-radius: 6px 6px 0 0; min-height: 4px; transition: height 0.4s; }
+    .bar-col.inc { background: var(--green); opacity: 0.8; }
+    .bar-col.exp { background: var(--red); opacity: 0.8; }
+    .bar-labels { display: flex; gap: 16px; margin-top: 8px; padding: 0 4px; }
+    .bar-label { flex: 1; text-align: center; font-size: 11px; color: var(--muted); min-width: 50px; }
+
+    .legend { display: flex; gap: 16px; margin-bottom: 1rem; font-size: 13px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+
+    .chat-window {
+      background: var(--surface2); border-radius: var(--radius-sm);
+      padding: 1rem; min-height: 260px; max-height: 380px;
+      overflow-y: auto; display: flex; flex-direction: column;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .bubble { padding: 10px 14px; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.6; max-width: 85%; }
+    .bubble.ai { background: var(--surface); align-self: flex-start; }
+    .bubble.user { background: var(--blue-dim); border: 1px solid var(--accent); color: var(--accent); align-self: flex-end; }
+    .chat-row { display: flex; gap: 8px; }
+    .chat-row input { flex: 1; }
+    .chat-row button { white-space: nowrap; width: auto; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip {
+      font-size: 12px; padding: 5px 12px; border: 1px solid var(--border);
+      border-radius: 99px; cursor: pointer; color: var(--muted); background: none;
+      font-family: 'DM Sans', sans-serif; transition: all 0.15s;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 2rem 0; }
+
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 18px; border-radius: var(--radius-sm);
+      font-size: 13px; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 999;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<div id="toast"></div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo">Finance<span>AI</span></div>
+    <button class="nav-btn active" onclick="showPage('dashboard', this)">
+      <span class="icon">◈</span><span>Dashboard</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('transactions', this)">
+      <span class="icon">⇅</span><span>Transactions</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('budget', this)">
+      <span class="icon">◉</span><span>Budget</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('analytics', this)">
+      <span class="icon">▦</span><span>Analytics</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('advisor', this)">
+      <span class="icon">✦</span><span>AI Advisor</span>
+    </button>
+    <div class="sidebar-footer">FinanceAI v1.0</div>
+  </aside>
+
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <h1 class="page-title">Dashboard</h1>
+      <div class="cards">
+        <div class="stat-card"><div class="label">Balance</div><div class="value blue" id="s-balance">₹0.00</div></div>
+        <div class="stat-card"><div class="label">Income</div><div class="value green" id="s-income">₹0.00</div></div>
+        <div class="stat-card"><div class="label">Expenses</div><div class="value red" id="s-expense">₹0.00</div></div>
+        <div class="stat-card"><div class="label">Savings Rate</div><div class="value amber" id="s-savings">0%</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Recent Transactions</div>
+        <div id="recent-txns"><div class="empty">No transactions yet.</div></div>
+      </div>
+    </div>
+
+    <!-- TRANSACTIONS -->
+    <div class="page" id="page-transactions">
+      <h1 class="page-title">Transactions</h1>
+      <div class="panel">
+        <div class="panel-title">Add New Transaction</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>TYPE</label>
+            <select id="txn-type" onchange="updateCatOptions()">
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>AMOUNT (₹)</label>
+            <input type="number" id="txn-amount" placeholder="0.00" min="0" step="0.01"/>
+          </div>
+          <div class="form-group">
+            <label>DESCRIPTION</label>
+            <input type="text" id="txn-desc" placeholder="e.g. Monthly salary"/>
+          </div>
+          <div class="form-group">
+            <label>CATEGORY</label>
+            <select id="txn-cat"></select>
+          </div>
+          <div class="form-group">
+            <label>DATE</label>
+            <input type="date" id="txn-date"/>
+          </div>
+          <div class="form-group" style="justify-content:flex-end">
+            <label>&nbsp;</label>
+            <button type="button" class="btn-primary" onclick="addTransaction()">+ Add Transaction</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">All Transactions</div>
+        <div id="all-txns"><div class="empty">No transactions yet.</div></div>
+      </div>
+    </div>
+
+    <!-- BUDGET -->
+    <div class="page" id="page-budget">
+      <h1 class="page-title">Budget Planner</h1>
+      <div class="panel">
+        <div class="panel-title">Set Monthly Budget</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>CATEGORY</label>
+            <select id="b-cat">
+              <option>Food</option><option>Transport</option><option>Shopping</option>
+              <option>Bills</option><option>Entertainment</option><option>Health</option><option>Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>MONTHLY LIMIT (₹)</label>
+            <input type="number" id="b-limit" placeholder="5000" min="0" step="1"/>
+          </div>
+          <div class="form-group full">
+            <button type="button" class="btn-primary" onclick="setBudget()">Save Budget</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Spending vs Budget</div>
+        <div id="budget-bars"><div class="empty">No budgets set yet.</div></div>
+      </div>
+    </div>
+
+    <!-- ANALYTICS -->
+    <div class="page" id="page-analytics">
+      <h1 class="page-title">Analytics</h1>
+      <div class="panel">
+        <div class="panel-title">Monthly Income vs Expenses</div>
+        <div class="legend">
+          <div><span class="legend-dot" style="background:var(--green)"></span>Income</div>
+          <div><span class="legend-dot" style="background:var(--red)"></span>Expenses</div>
+        </div>
+        <div class="chart-wrap">
+          <div class="bar-chart" id="bar-chart"></div>
+          <div class="bar-labels" id="bar-labels"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Top Spending Categories</div>
+        <div id="cat-breakdown"><div class="empty">No expense data yet.</div></div>
+      </div>
+    </div>
+
+    <!-- AI ADVISOR -->
+    <div class="page" id="page-advisor">
+      <h1 class="page-title">AI Financial Advisor</h1>
+      <div class="panel">
+        <div class="chips">
+          <button class="chip" onclick="ask('Analyze my spending habits and give tips')">Analyze spending</button>
+          <button class="chip" onclick="ask('How can I improve my savings rate?')">Boost savings</button>
+          <button class="chip" onclick="ask('Which category am I overspending in?')">Overspending?</button>
+          <button class="chip" onclick="ask('Give me a monthly budget recommendation')">Budget plan</button>
+          <button class="chip" onclick="ask('Am I on track financially?')">Financial health</button>
+        </div>
+        <div class="chat-window" id="chat-window">
+          <div class="bubble ai">Namaste! 👋 Main aapka AI financial advisor hoon. Apna koi bhi financial sawaal poochhen — main aapke transaction data ke basis par personalized advice dunga.</div>
+        </div>
+        <div class="chat-row">
+          <input type="text" id="chat-input" placeholder="Apna sawaal yahan type karen..." onkeydown="if(event.key==='Enter')ask()"/>
+          <button class="btn-primary" id="ask-btn" onclick="ask()">Ask ✦</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const API = "http://127.0.0.1:8000";
+let categories = [
+  // income
+  {name: "Job", kind: "income"},
+  {name: "Freelance", kind: "income"},
+  {name: "Business", kind: "income"},
+  {name: "Investment", kind: "income"},
+
+  // expense
+  {name: "Food", kind: "expense"},
+  {name: "Transport", kind: "expense"},
+  {name: "Shopping", kind: "expense"},
+  {name: "Bills", kind: "expense"},
+  {name: "Entertainment", kind: "expense"},
+  {name: "Health", kind: "expense"},
+  {name: "Education", kind: "expense"},
+  {name: "Other", kind: "expense"}
+];
+
+const fmt = v => '₹' + parseFloat(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function toast(msg, dur=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'dashboard') loadDashboard();
+  if (name === 'transactions') loadTransactions();
+  if (name === 'budget') loadBudget();
+  if (name === 'analytics') loadAnalytics();
+}
+
+async function apiFetch(url, opts = {}) {
+  const res = await fetch(API + url, { headers: {'Content-Type':'application/json'}, ...opts });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function loadCategories() {
+  updateCatOptions();
+}
+
+function updateCatOptions() {
+  const type = document.getElementById('txn-type').value;
+  const sel = document.getElementById('txn-cat');
+  sel.innerHTML = categories.filter(c => c.kind === type).map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+}
+
+async function loadDashboard() {
+  try {
+    const [sum, txns] = await Promise.all([apiFetch('/summary'), apiFetch('/transactions')]);
+    document.getElementById('s-balance').textContent = fmt(sum.balance);
+    document.getElementById('s-income').textContent = fmt(sum.income);
+    document.getElementById('s-expense').textContent = fmt(sum.expense);
+    document.getElementById('s-savings').textContent = sum.savings_rate + '%';
+    const el = document.getElementById('recent-txns');
+    el.innerHTML = txns.length ? txns.slice(0,6).map(t => txnHTML(t, false)).join('') : '<div class="empty">No transactions yet.</div>';
+  } catch(e) { console.error(e); }
+}
+
+function txnHTML(t, showDel) {
+  const isInc = t.type === 'income';
+  return `<div class="txn-item">
+    <div class="txn-dot ${isInc?'inc':'exp'}">${isInc?'↑':'↓'}</div>
+    <div class="txn-info"><div class="txn-name">${t.desc}</div><div class="txn-meta">${t.category}</div></div>
+    <div class="txn-right">
+      <div class="txn-amt ${isInc?'inc':'exp'}">${isInc?'+':'-'}${fmt(t.amount)}</div>
+      <div class="txn-date-label">${t.date}</div>
+    </div>
+    ${showDel ? `<button class="del-btn" onclick="deleteTransaction(${t.id})">✕</button>` : ''}
+  </div>`;
+}
+
+async function loadTransactions() {
+  const txns = await apiFetch('/transactions');
+  const el = document.getElementById('all-txns');
+  el.innerHTML = txns.length ? txns.map(t => txnHTML(t, true)).join('') : '<div class="empty">No transactions yet.</div>';
+}
+
+async function addTransaction() {
+  const type = document.getElementById('txn-type').value;
+  const amount = document.getElementById('txn-amount').value;
+  const desc = document.getElementById('txn-desc').value.trim();
+  const category = document.getElementById('txn-cat').value;
+  const date = document.getElementById('txn-date').value;
+  if (!amount || !desc || !date) { toast('⚠ Please fill all fields.'); return; }
+  try {
+    await apiFetch('/transactions', { method:'POST', body: JSON.stringify({type,amount,desc:desc,category,date}) });
+    refreshUI('transaction');
+    document.getElementById('txn-amount').value = '';
+    document.getElementById('txn-desc').value = '';
+    toast('✓ Transaction added!');
+  } catch(e) { toast('Error: '+e.message); }
+}
+
+async function deleteTransaction(id) {
+  await apiFetch('/transactions/' + id, { method: 'DELETE' });
+  toast('Deleted.');
+  refreshUI('transaction');   
+}
+
+async function loadBudget() {
+  const [budgets, sum] = await Promise.all([apiFetch('/budgets'), apiFetch('/summary')]);
+  const spent = sum.category_totals || {};
+  const el = document.getElementById('budget-bars');
+  if (!budgets.length) { el.innerHTML = '<div class="empty">No budgets set yet.</div>'; return; }
+  el.innerHTML = budgets.map(b => {
+    const s = spent[b.category] || 0;
+    const limit = b.limit_amt || 0;
+const pct = limit > 0 ? Math.min(Math.round((s / limit) * 100), 100) : 0;
+let cls = "ok";
+let message = "";
+// 🔴 Over budget
+if (pct >= 100) {
+  cls = "over";
+  message = `Exceeded by ₹${(s - limit).toFixed(0)}`;
+}
+// 🟡 Near limit
+else if (pct >= 80) {
+  cls = "warn";
+  message = `Almost full - ₹${(limit - s).toFixed(0)} left`;
+}
+// 🟢 Safe
+else {
+  cls = "ok";
+  message = `₹${(limit - s).toFixed(0)} left`;
+}
+    return `<div class="budget-row">
+  <div class="budget-header">
+    <span class="cat-name">${b.category}</span>
+    <span class="amounts">${fmt(s)} / ${fmt(limit)}</span>
+    
+    <button onclick="deleteBudget('${b.category}')" 
+      style="margin-left:10px; background:red; color:white; border:none; padding:4px 8px; border-radius:5px; cursor:pointer;">
+      ❌
+    </button>
+  </div>
+
+  <div class="bar-track">
+    <div class="bar-fill ${cls}" style="width:${pct}%"></div>
+  </div>
+
+  <div class="budget-pct">
+    ${pct}% used
+    <div style="font-size:12px; color:${cls === 'over' ? 'red' : cls === 'warn' ? 'orange' : 'green'};">
+      ${message}
+    </div>
+  </div>
+</div>`;
+  }).join('');
+}
+
+async function deleteBudget(category) {  
+  await apiFetch(`/budgets/${category}`, {    method: 'DELETE'});
+refreshUI('budget');
+}
+async function setBudget() {
+  const cat = document.getElementById('b-cat').value;
+  const limit = document.getElementById('b-limit').value;
+  if (!limit) { toast('⚠ Enter a budget limit.'); return; }
+  await apiFetch('/budgets', { method:'POST', body: JSON.stringify({category:cat, limit_amt:limit}) });
+  refreshUI('budget');
+  document.getElementById('b-limit').value = '';
+  toast('✓ Budget saved!'); loadBudget();
+}
+
+async function loadAnalytics() {
+  const txns = await apiFetch('/transactions');
+
+  if (!txns || txns.length === 0) return;
+
+  // =========================
+  // 📊 MONTHLY DATA
+  // =========================
+  const monthly = {};
+
+  txns.forEach(t => {
+    const date = new Date(t.date);
+    const key = `${date.getFullYear()}-${date.getMonth() + 1}`;
+
+    if (!monthly[key]) {
+      monthly[key] = { income: 0, expense: 0 };
+    }
+
+    if (t.type === 'income') {
+      monthly[key].income += Number(t.amount);
+    } else {
+      monthly[key].expense += Math.abs(Number(t.amount));
+    }
+  });
+
+  const months = Object.keys(monthly);
+
+  const barChart = document.getElementById('bar-chart');
+  const barLabels = document.getElementById('bar-labels');
+
+  if (!months.length) {
+    barChart.innerHTML = `<div class="empty">No data</div>`;
+    barLabels.innerHTML = "";
+  } else {
+    const allVals = months.flatMap(m => [
+      monthly[m].income || 0,
+      monthly[m].expense || 0
+    ]);
+
+    const maxVal = Math.max(...allVals, 1);
+
+    // 📊 Bars
+    barChart.innerHTML = months.map(m => {
+      const inc = monthly[m].income || 0;
+      const exp = monthly[m].expense || 0;
+
+      return `
+        <div class="bar-group">
+          <div class="bar-col inc" 
+               style="height:${Math.round(inc / maxVal * 120)}px"
+               title="Income: ₹${inc}">
+          </div>
+          <div class="bar-col exp" 
+               style="height:${Math.round(exp / maxVal * 120)}px"
+               title="Expense: ₹${exp}">
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // 📅 Labels
+    barLabels.innerHTML = months.map(m => {
+      const [y, mo] = m.split('-');
+      const label = new Date(y, mo - 1).toLocaleString('default', { month: 'short' });
+      return `<div class="bar-label">${label}</div>`;
+    }).join('');
+  }
+
+  // =========================
+  // 🥧 CATEGORY DATA
+  // =========================
+  const cats = {};
+
+  txns.forEach(t => {
+    if (t.type === 'expense') {
+      cats[t.category] =
+        (cats[t.category] || 0) + Math.abs(Number(t.amount));
+    }
+  });
+
+  const sorted = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+  const total = sorted.reduce((s, [, v]) => s + v, 0);
+
+  const catEl = document.getElementById('cat-breakdown');
+
+  catEl.innerHTML = sorted.length
+    ? sorted.map(([cat, val]) => {
+        const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+
+        return `
+          <div class="budget-row">
+            <div class="budget-header">
+              <span class="cat-name">${cat}</span>
+              <span class="amounts">₹${val} (${pct}%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${pct}%; background:var(--accent)"></div>
+            </div>
+          </div>
+        `;
+      }).join('')
+    : `<div class="empty">No expense data yet.</div>`;
+}
+
+async function ask(preset) {
+  const input = document.getElementById('chat-input');
+  const q = preset || input.value.trim();
+  if (!q) return;
+  const chat = document.getElementById('chat-window');
+  const btn = document.getElementById('ask-btn');
+  chat.innerHTML += `<div class="bubble user">${q}</div>`;
+  input.value = ''; btn.disabled = true;
+  const thinking = document.createElement('div');
+  thinking.className = 'bubble ai'; thinking.textContent = 'Soch raha hoon...';
+  chat.appendChild(thinking); chat.scrollTop = chat.scrollHeight;
+  try {
+    const [sum, txns, budgets] = await Promise.all([apiFetch('/summary'), apiFetch('/transactions'), apiFetch('/budgets')]);
+    const context = `Balance:₹${sum.balance}, Income:₹${sum.income}, Expenses:₹${sum.expenses}, Savings:${sum.savings_rate}%, Categories:${JSON.stringify(sum.category_totals)}, Budgets:${JSON.stringify(budgets)}, Recent txns:${JSON.stringify(txns.slice(0,8).map(t=>({type:t.type,amount:t.amount,cat:t.category,date:t.date})))}`;
+    const res = await apiFetch('/ai/advice', {
+  method: 'POST',
+  body: JSON.stringify({
+  question: q,
+  transactions: txns,
+  summary: sum,
+  budgets: budgets
+})
+});
+
+function showPage(page) {
+  if (page === 'analytics') {
+    loadAnalytics();
+  }
+}
+
+
+thinking.textContent = res.advice;
+  } catch(e) { thinking.textContent = 'AI se connect nahi ho paya. Backend check karen.'; }
+  btn.disabled = false;
+  chat.scrollTop = chat.scrollHeight;
+}
+
+document.getElementById('txn-date').value = new Date().toISOString().split('T')[0];
+loadCategories();
+loadDashboard();
+function refreshUI(page) {
+  if (page === 'transaction') loadTransactions();
+  if (page === 'budget') loadBudget();
+  if (page === 'analytics') loadAnalytics();
+}
+</script>
+</body>
+</html>
+
